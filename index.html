@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>HiiliGrid</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%}
+body{overflow:hidden}
+::-webkit-scrollbar{width:3px}
+::-webkit-scrollbar-thumb{border-radius:2px;background:var(--scroll)}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ── THEME VARS ── */
+:root{
+  --bg:#060d14;
+  --canvas:#070e16;
+  --grid1:#0a1520;
+  --grid2:#0d1b28;
+  --wire:#1a3a52;
+  --tb:#080f18;
+  --tb-b:#0d1e2d;
+  --panel:#070d16;
+  --p-b:#0d1e2d;
+  --txt:#b8d4e8;
+  --sub:#3a6070;
+  --mute:#172636;
+  --row:#0a1622;
+  --row-h:#0d1e2d;
+  --inp:#090f1a;
+  --scroll:#1a3550;
+  --nid:#1a3d58;
+  --cdb:#070d16;
+  --green:#22d55a;
+  --amber:#f5a623;
+  --red:#ef5555;
+  --accent:#3b82f6;
+}
+body.light{
+  --bg:#edf2f7;
+  --canvas:#f7f9fc;
+  --grid1:#c8d4e0;
+  --grid2:#afc0ce;
+  --wire:#6a8fa8;
+  --tb:#dde5ef;
+  --tb-b:#adc0cf;
+  --panel:#e4ecf5;
+  --p-b:#adc0cf;
+  --txt:#061220;
+  --sub:#1a3a55;
+  --mute:#4a6a82;
+  --row:#cdd8e5;
+  --row-h:#beccdb;
+  --inp:#ccd5e2;
+  --scroll:#6a90ac;
+  --nid:#4a80a8;
+  --cdb:#f7f9fc;
+}
+
+body{background:var(--bg);font-family:'JetBrains Mono',monospace;transition:background .3s,color .3s}
+
+/* ════════════════════════════════════
+   UPLOAD OVERLAY
+════════════════════════════════════ */
+#upload-overlay{
+  position:fixed;inset:0;z-index:999;
+  background:var(--bg);
+  display:flex;flex-direction:column;align-items:center;
+  justify-content:flex-start;
+  overflow-y:auto;
+  padding:40px 20px 60px;
+  gap:0;
+  transition:opacity .5s ease;
+}
+#upload-overlay::-webkit-scrollbar{width:4px}
+#upload-overlay::-webkit-scrollbar-thumb{background:var(--scroll);border-radius:2px}
+#upload-overlay.fade-out{opacity:0;pointer-events:none}
+
+.uo-logo{
+  font-family:'Space Grotesk',sans-serif;
+  font-weight:700;font-size:28px;color:var(--txt);
+  margin-bottom:40px;letter-spacing:-0.5px;
+}
+.uo-logo b{color:var(--green)}
+
+/* frames container */
+#frames{display:flex;flex-direction:column;align-items:center;gap:0;width:min(520px,96vw)}
+
+/* individual frame */
+.frame{
+  width:100%;border-radius:14px;
+  border:1px solid var(--p-b);
+  background:var(--panel);
+  overflow:hidden;
+  opacity:0;transform:translateY(12px);
+  transition:opacity .4s ease,transform .4s ease;
+}
+.frame.visible{opacity:1;transform:translateY(0)}
+
+.frame-header{
+  display:flex;align-items:center;gap:8px;
+  padding:10px 14px;border-bottom:1px solid var(--p-b);
+  background:var(--tb);
+}
+.fh-dot{width:6px;height:6px;border-radius:50%}
+.fh-title{font-size:10px;color:var(--sub);letter-spacing:1.2px;text-transform:uppercase;flex:1;font-weight:600}
+.fh-badge{font-size:9px;padding:2px 8px;border-radius:4px;border:1px solid;font-weight:700}
+
+.frame-body{padding:16px 18px}
+
+/* ─ FRAME 1: Upload ─ */
+.upload-zone{
+  border:1.5px dashed var(--p-b);border-radius:10px;
+  padding:24px;text-align:center;
+  transition:border-color .3s,background .3s;
+  cursor:pointer;
+}
+.upload-zone.active{border-color:var(--accent);background:rgba(59,130,246,.04)}
+.uz-icon{font-size:32px;margin-bottom:10px}
+.uz-title{font-size:14px;font-weight:700;color:var(--txt);margin-bottom:4px}
+.uz-sub{font-size:10px;color:var(--sub);font-weight:500}
+
+.file-chip{
+  display:inline-flex;align-items:center;gap:8px;
+  background:var(--row);border:1px solid var(--p-b);
+  border-radius:8px;padding:8px 12px;margin-top:10px;
+}
+.fc-icon{font-size:16px}
+.fc-name{font-size:10px;color:var(--txt);font-weight:600}
+.fc-size{font-size:8px;color:var(--sub);margin-top:1px}
+
+/* ─ FRAME 2: Progress ─ */
+.steps-list{display:flex;flex-direction:column;gap:8px}
+.step-row{
+  display:flex;align-items:center;gap:10px;
+  padding:8px 10px;border-radius:8px;
+  border:1px solid var(--p-b);background:var(--inp);
+  transition:border-color .3s,background .3s;
+}
+.step-row.done{border-color:rgba(34,213,90,.2);background:rgba(34,213,90,.04)}
+.step-row.active-step{border-color:rgba(59,130,246,.3);background:rgba(59,130,246,.04)}
+.step-icon{width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0}
+.step-icon.done-ic{background:rgba(34,213,90,.15)}
+.step-icon.active-ic{background:rgba(59,130,246,.15)}
+.step-icon.idle-ic{background:var(--mute)}
+.step-text{flex:1;font-size:10px;color:var(--sub);font-weight:500}
+.step-text.active-t{color:var(--txt)}
+.step-time{font-size:9px;color:var(--sub);font-weight:600}
+
+.prog-bar-wrap{height:6px;background:var(--inp);border-radius:3px;overflow:hidden;margin-top:10px;border:1px solid var(--p-b)}
+.prog-bar-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--green));border-radius:2px;width:0%;transition:width .6s ease}
+
+/* ─ FRAME 3: Components Detected ─ */
+.detected-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.det-chip{
+  background:var(--inp);border:1px solid var(--p-b);
+  border-radius:8px;padding:8px 10px;
+  display:flex;flex-direction:column;gap:3px;
+  opacity:0;transform:scale(.95);
+  transition:opacity .3s ease,transform .3s ease;
+}
+.det-chip.pop{opacity:1;transform:scale(1)}
+.dc-top{display:flex;justify-content:space-between;align-items:center}
+.dc-name{font-size:10px;font-weight:700;color:var(--txt)}
+.dc-co2{font-size:13px;font-weight:700;font-family:'Space Grotesk',sans-serif}
+.dc-conf{font-size:7px;padding:1px 6px;border-radius:3px;border:1px solid}
+.dc-sup{font-size:9px;color:var(--sub);font-weight:500}
+
+/* ─ FRAME 4: Summary ─ */
+.summary-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.sum-big{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:38px;color:var(--txt)}
+.sum-unit{font-size:12px;color:var(--sub)}
+.sum-badges{display:flex;gap:6px}
+.sum-badge{padding:4px 10px;border-radius:6px;font-size:9px;font-weight:600;border:1px solid}
+.sb-green{color:var(--green);border-color:rgba(34,213,90,.3);background:rgba(34,213,90,.08)}
+.sb-amber{color:var(--amber);border-color:rgba(245,166,35,.3);background:rgba(245,166,35,.08)}
+
+.launch-btn{
+  width:100%;margin-top:14px;
+  padding:11px;border-radius:9px;
+  background:linear-gradient(135deg,var(--green),#15a040);
+  color:#fff;font-family:'JetBrains Mono',monospace;
+  font-weight:700;font-size:11px;letter-spacing:.5px;
+  border:none;cursor:pointer;
+  transition:opacity .2s,transform .1s;
+}
+.launch-btn:hover{opacity:.9;transform:translateY(-1px)}
+.launch-btn:active{transform:translateY(0)}
+
+/* connector between frames */
+.frame-connector{
+  width:1.5px;height:16px;
+  background:linear-gradient(var(--p-b),var(--p-b));
+  opacity:0;transition:opacity .3s ease;
+}
+.frame-connector.visible{opacity:1}
+
+/* ════════════════════════════════════
+   MAIN APP
+════════════════════════════════════ */
+#app{display:flex;height:100vh;overflow:hidden;opacity:0;transition:opacity .5s ease}
+#app.visible{opacity:1}
+
+/* ── LEFT TOOLS ── */
+#tools{
+  width:42px;flex-shrink:0;
+  background:var(--tb);border-right:1px solid var(--tb-b);
+  display:flex;flex-direction:column;align-items:center;
+  padding:8px 0;gap:2px;
+  transition:background .3s,border-color .3s;
+}
+.t-btn{
+  width:30px;height:28px;border-radius:5px;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;font-size:13px;color:var(--sub);
+  transition:color .15s,background .15s;
+  border:none;background:transparent;
+}
+.t-btn:hover{color:var(--txt);background:var(--row-h)}
+.t-btn.on{color:var(--accent);background:var(--row-h)}
+#theme-btn{margin-top:auto;margin-bottom:4px;font-size:15px}
+
+/* ── CENTRE ── */
+#centre{flex:1;display:flex;flex-direction:column;overflow:hidden}
+
+#menubar{
+  height:34px;flex-shrink:0;
+  background:var(--tb);border-bottom:1px solid var(--tb-b);
+  display:flex;align-items:center;padding:0 12px;gap:16px;
+  transition:background .3s;
+}
+.m-item{font-size:10px;color:var(--sub);cursor:pointer;letter-spacing:.2px;font-weight:500}
+.m-item:hover{color:var(--txt)}
+#proj-lbl{font-size:8px;color:var(--mute);margin-left:auto;letter-spacing:.5px}
+
+#canvas{flex:1;position:relative;overflow:hidden;background:var(--canvas);cursor:crosshair;transition:background .3s}
+#c-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#c-nodes{position:absolute;inset:0}
+
+/* nodes */
+.cnode{
+  position:absolute;cursor:pointer;
+  outline:1.5px solid var(--nid);outline-offset:3px;border-radius:2px;
+  transition:outline .15s,filter .15s;user-select:none;
+}
+.cnode:hover{outline-color:var(--sub)!important}
+.clabel{position:absolute;top:calc(100% + 7px);left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap;pointer-events:none}
+.cname{display:block;font-size:9px;font-weight:600;color:var(--sub)}
+.csub{display:block;font-size:7px;color:var(--mute);margin-top:1px}
+.cdot{position:absolute;top:-5px;right:-5px;width:9px;height:9px;border-radius:50%;border:1.5px solid var(--cdb);pointer-events:none}
+
+#statusbar{
+  position:absolute;bottom:0;left:0;right:0;height:22px;
+  background:var(--tb);border-top:1px solid var(--tb-b);
+  display:flex;align-items:center;padding:0 12px;gap:18px;
+  transition:background .3s;
+}
+.s-item{font-size:8px;color:var(--mute);letter-spacing:.3px}
+
+#add-panel{
+  position:absolute;bottom:28px;left:8px;
+  background:var(--tb);border:1px solid var(--tb-b);
+  border-radius:8px;padding:7px 9px;min-width:150px;
+}
+.ap-title{font-size:7px;color:var(--mute);letter-spacing:2px;margin-bottom:6px;text-transform:uppercase}
+.ap-row{
+  display:flex;justify-content:space-between;gap:10px;
+  padding:4px 7px;border-radius:5px;cursor:pointer;
+  background:var(--inp);font-size:9px;margin-bottom:3px;
+  border:1px solid var(--p-b);transition:background .1s;
+}
+.ap-row:hover{background:var(--row-h)}
+.ap-name{color:var(--sub)}
+
+/* ── RIGHT PANEL ── */
+#panel{
+  width:290px;flex-shrink:0;
+  background:var(--panel);border-left:1px solid var(--p-b);
+  display:flex;flex-direction:column;overflow:hidden;
+  transition:background .3s,border-color .3s;
+}
+
+/* panel header */
+#ph{
+  height:44px;background:var(--tb);border-bottom:1px solid var(--p-b);
+  display:flex;align-items:center;padding:0 14px;gap:8px;flex-shrink:0;
+}
+.logo-mark{
+  width:24px;height:24px;border-radius:6px;
+  background:linear-gradient(135deg,var(--green),#14723a);
+  display:flex;align-items:center;justify-content:center;font-size:12px;
+}
+.logo-name{
+  font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px;
+  color:var(--txt);letter-spacing:-0.3px;
+}
+.logo-name b{color:var(--green)}
+.live-wrap{display:flex;align-items:center;gap:6px;margin-left:auto}
+.live-dot{width:5px;height:5px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.live-lbl{font-size:7px;color:var(--green);letter-spacing:1.5px}
+
+/* total block */
+#ptotal{padding:12px 13px;border-bottom:1px solid var(--p-b)}
+.sec-lbl{font-size:8px;color:var(--mute);letter-spacing:2px;text-transform:uppercase;margin-bottom:6px;font-weight:600}
+#total-row{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:10px}
+#total-big{
+  font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:40px;
+  line-height:1;transition:color .4s;
+}
+#total-unit{font-size:13px;color:var(--sub);font-weight:600}
+#saved-blk{text-align:right}
+#saved-lbl{font-size:7px;color:var(--mute);margin-bottom:1px}
+#saved-val{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px;color:var(--green)}
+
+/* budget bar */
+#bbar-wrap{
+  height:8px;background:var(--inp);border:1px solid var(--p-b);
+  border-radius:4px;overflow:hidden;margin-bottom:5px;
+}
+#bbar{height:100%;border-radius:4px;transition:width .5s ease,background .4s}
+#blabels{display:flex;justify-content:space-between}
+#blabels span{font-size:7px;color:var(--mute)}
+
+/* project confidence score */
+#pconf{padding:10px 13px;border-bottom:1px solid var(--p-b)}
+.pconf-row{display:flex;align-items:center;gap:10px}
+.pconf-circle{
+  width:48px;height:48px;flex-shrink:0;
+  position:relative;display:flex;align-items:center;justify-content:center;
+}
+.pconf-circle svg{position:absolute;inset:0}
+.pconf-circle span{
+  position:relative;z-index:1;
+  font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:12px;
+  line-height:1;text-align:center;
+}
+.pconf-info{flex:1;min-width:0}
+.pconf-title{font-size:8px;color:var(--mute);letter-spacing:2px;text-transform:uppercase;font-weight:600;margin-bottom:4px}
+.pconf-bar-wrap{height:6px;background:var(--inp);border:1px solid var(--p-b);border-radius:3px;overflow:hidden;margin-bottom:4px}
+.pconf-bar-fill{height:100%;border-radius:3px;transition:width .6s ease,background .4s}
+.pconf-desc{font-size:8px;color:var(--sub);font-weight:500}
+
+/* confidence legend */
+#clegend{
+  padding:7px 13px;border-bottom:1px solid var(--p-b);
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+}
+.cl-item{display:flex;align-items:center;gap:5px}
+.cl-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.cl-txt{font-size:8px;color:var(--sub);font-weight:500}
+.cl-src{font-size:7px;color:var(--mute);letter-spacing:1px;margin-right:2px}
+
+/* list */
+#clist{flex:1;overflow-y:auto;padding:7px 9px}
+
+.crow{
+  border:1px solid var(--p-b);border-radius:9px;
+  padding:9px 10px;margin-bottom:5px;cursor:pointer;
+  background:transparent;transition:background .12s,border-color .12s;
+}
+.crow:hover{background:var(--row-h)}
+.crow.active{background:var(--row-h)}
+
+.crow-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px}
+.crow-left{display:flex;gap:7px;align-items:flex-start}
+.crow-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;margin-top:3px}
+.crow-name{display:block;font-size:11px;font-weight:700;color:var(--txt)}
+.crow-name.swp{color:var(--green)}
+.crow-sup{display:block;font-size:9px;color:var(--sub);margin-top:1px}
+.crow-right{display:flex;align-items:center;gap:7px}
+.crow-co2{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:14px}
+.rm-btn{background:none;border:none;font-size:12px;color:var(--sub);cursor:pointer;padding:0;line-height:1;opacity:.5}
+.rm-btn:hover{opacity:1;color:var(--txt)}
+
+.cscore-row{display:flex;align-items:center;gap:7px;margin-bottom:4px}
+.cscore-bar-wrap{flex:1;height:5px;background:var(--inp);border-radius:3px;overflow:hidden;border:1px solid var(--p-b)}
+.cscore-bar-fill{height:100%;border-radius:2px;transition:width .5s ease}
+.cscore-num{font-size:10px;font-weight:700;min-width:28px;text-align:right}
+.cscore-lbl{font-size:8px;padding:2px 6px;border-radius:3px;border:1px solid;white-space:nowrap;font-weight:600}
+
+.share-row{display:flex;align-items:center;gap:5px}
+.share-bar-wrap{flex:1;height:4px;background:var(--inp);border-radius:2px;overflow:hidden;border:1px solid var(--p-b)}
+.share-bar-fill{height:100%;border-radius:2px;transition:width .5s ease}
+.share-pct{font-size:7px;color:var(--mute);min-width:24px;text-align:right}
+
+/* detail */
+.detail{margin-top:10px;padding-top:10px;border-top:1px solid var(--p-b)}
+.meta-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:8px}
+.mc{background:var(--inp);border-radius:6px;padding:6px 8px;border:1px solid var(--p-b)}
+.mc-k{font-size:7px;color:var(--mute);letter-spacing:1px;text-transform:uppercase;margin-bottom:3px;font-weight:600}
+.mc-v{font-size:9px;color:var(--sub);font-weight:500}
+
+/* confidence big */
+.conf-score-big{
+  display:flex;align-items:center;gap:10px;
+  background:var(--inp);border-radius:8px;padding:10px 12px;
+  margin-bottom:8px;border:1px solid var(--p-b);
+}
+.csb-circle{
+  width:50px;height:50px;flex-shrink:0;
+  position:relative;display:flex;align-items:center;justify-content:center;
+}
+.csb-circle svg{position:absolute;inset:0}
+.csb-circle span{
+  position:relative;z-index:1;
+  font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:11px;
+  line-height:1;text-align:center;
+}
+.csb-info{flex:1}
+.csb-title{font-size:10px;font-weight:600;color:var(--txt);margin-bottom:2px}
+.csb-sub{font-size:7px;color:var(--sub);margin-bottom:4px}
+.csb-bar-wrap{height:5px;background:var(--inp);border-radius:3px;overflow:hidden;border:1px solid var(--p-b)}
+.csb-bar-fill{height:100%;border-radius:2px;transition:width .5s ease}
+
+/* alt card */
+.alt-card{background:var(--inp);border:1px solid rgba(34,213,90,.15);border-radius:9px;padding:10px}
+.alt-title{font-size:7px;color:var(--green);letter-spacing:2px;text-transform:uppercase;margin-bottom:8px}
+.cmp-grid{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:5px;margin-bottom:7px}
+.cmp-cell{background:var(--bg);border-radius:7px;padding:8px;text-align:center;border:1px solid var(--p-b)}
+.cmp-lbl{font-size:6px;color:var(--mute);text-transform:uppercase;letter-spacing:1px;margin-bottom:2px}
+.cmp-val{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:16px}
+.cmp-sup{font-size:7px;color:var(--mute);margin-top:1px}
+.cmp-arrow{font-size:14px;color:var(--green);text-align:center}
+.save-pill{background:rgba(34,213,90,.1);border:1px solid rgba(34,213,90,.3);border-radius:5px;padding:5px 8px;text-align:center;margin-bottom:8px;font-size:9px;color:var(--sub)}
+.save-pill b{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:13px;color:var(--green)}
+.swap-btn{width:100%;border-radius:7px;padding:8px;font-family:'JetBrains Mono',monospace;font-weight:700;font-size:9px;cursor:pointer;transition:all .2s;border:none;letter-spacing:.3px}
+.swap-btn.do{background:linear-gradient(135deg,var(--green),#14803a);color:#fff}
+.swap-btn.do:hover{opacity:.88}
+.swap-btn.un{background:var(--bg);color:var(--sub);border:1px solid var(--p-b)}
+
+.opt-box{background:var(--inp);border:1px solid rgba(34,213,90,.1);border-radius:8px;padding:10px;text-align:center}
+.opt-icon{font-size:16px;margin-bottom:3px}
+.opt-title{font-size:9px;font-weight:600;color:var(--green)}
+.opt-sub{font-size:7px;color:var(--mute);margin-top:2px}
+
+/* footer */
+#pfooter{padding:8px 9px;border-top:1px solid var(--p-b);display:grid;grid-template-columns:repeat(3,1fr);gap:5px;flex-shrink:0}
+.fstat{background:var(--inp);border:1px solid var(--p-b);border-radius:7px;padding:7px}
+.fstat-k{font-size:7px;color:var(--mute);letter-spacing:1px;text-transform:uppercase;margin-bottom:3px;font-weight:600}
+.fstat-v{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:17px;color:var(--txt)}
+
+/* ── OVER-BUDGET ALERT ── */
+#alert-bar{
+  position:absolute;top:38px;left:0;right:0;
+  background:rgba(239,85,85,.12);border-bottom:1px solid rgba(239,85,85,.3);
+  display:none;align-items:center;padding:5px 12px;gap:8px;z-index:10;
+}
+#alert-bar.show{display:flex}
+.alert-dot{width:6px;height:6px;border-radius:50%;background:var(--red);box-shadow:0 0 6px var(--red);animation:pulse 1.5s infinite}
+.alert-txt{font-size:8px;color:var(--red);letter-spacing:.3px}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════
+     UPLOAD OVERLAY
+══════════════════════════════════════ -->
+<div id="upload-overlay">
+  <button onclick="toggleTheme()" id="ov-theme-btn" style="position:fixed;top:16px;right:16px;background:var(--tb);border:1px solid var(--p-b);border-radius:8px;padding:7px 14px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--sub);cursor:pointer;font-weight:600;transition:all .2s;z-index:1000">☾ Dark</button>
+  <div class="uo-logo">Hiili<b>Grid</b> · AI Analysis</div>
+
+  <div id="frames">
+
+    <!-- FRAME 1: File Upload -->
+    <div class="frame" id="f1">
+      <div class="frame-header">
+        <div class="fh-dot" style="background:#ef5555"></div>
+        <div class="fh-dot" style="background:#f5a623;margin-left:3px"></div>
+        <div class="fh-dot" style="background:#22d55a;margin-left:3px"></div>
+        <span class="fh-title" style="margin-left:6px">01 — UPLOAD BLUEPRINT</span>
+        <span class="fh-badge" style="color:var(--sub);border-color:var(--p-b)">PDF / IFC / DWG</span>
+      </div>
+      <div class="frame-body">
+        <div class="upload-zone" id="uz" onclick="startUpload()">
+          <div class="uz-icon">📐</div>
+          <div class="uz-title">Drop engineering file here</div>
+          <div class="uz-sub">Power_Distribution_Network_Rev3.pdf · 8.4 MB</div>
+        </div>
+        <div id="file-chip" style="display:none;text-align:center">
+          <div class="file-chip">
+            <span class="fc-icon">📄</span>
+            <div>
+              <div class="fc-name">Power_Distribution_Network_Rev3.pdf</div>
+              <div class="fc-size">8.4 MB · Uploaded ✓</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="frame-connector" id="c1"></div>
+
+    <!-- FRAME 2: AI Processing -->
+    <div class="frame" id="f2">
+      <div class="frame-header">
+        <span class="fh-title">02 — AI EXTRACTION &amp; ANALYSIS</span>
+        <span class="fh-badge" id="ai-badge" style="color:var(--accent);border-color:rgba(59,130,246,.3);background:rgba(59,130,246,.08)">RUNNING</span>
+      </div>
+      <div class="frame-body">
+        <div class="steps-list" id="steps-list">
+          <div class="step-row idle-step" id="s0">
+            <div class="step-icon idle-ic" id="si0">⋯</div>
+            <div class="step-text" id="st0">Parsing blueprint geometry &amp; schematic layers</div>
+            <div class="step-time" id="tm0"></div>
+          </div>
+          <div class="step-row idle-step" id="s1">
+            <div class="step-icon idle-ic" id="si1">⋯</div>
+            <div class="step-text" id="st1">Identifying electrical components &amp; quantities</div>
+            <div class="step-time" id="tm1"></div>
+          </div>
+          <div class="step-row idle-step" id="s2">
+            <div class="step-icon idle-ic" id="si2">⋯</div>
+            <div class="step-text" id="st2">Matching components to carbon database (EPD / benchmark)</div>
+            <div class="step-time" id="tm2"></div>
+          </div>
+          <div class="step-row idle-step" id="s3">
+            <div class="step-icon idle-ic" id="si3">⋯</div>
+            <div class="step-text" id="st3">Calculating confidence scores &amp; flagging low-data gaps</div>
+            <div class="step-time" id="tm3"></div>
+          </div>
+          <div class="step-row idle-step" id="s4">
+            <div class="step-icon idle-ic" id="si4">⋯</div>
+            <div class="step-text" id="st4">Generating greener alternatives &amp; savings estimates</div>
+            <div class="step-time" id="tm4"></div>
+          </div>
+        </div>
+        <div class="prog-bar-wrap" style="margin-top:12px">
+          <div class="prog-bar-fill" id="prog-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="frame-connector" id="c2"></div>
+
+    <!-- FRAME 3: Components Detected -->
+    <div class="frame" id="f3">
+      <div class="frame-header">
+        <span class="fh-title">03 — COMPONENTS DETECTED</span>
+        <span class="fh-badge" id="det-badge" style="color:var(--green);border-color:rgba(34,213,90,.3);background:rgba(34,213,90,.08)">6 found</span>
+      </div>
+      <div class="frame-body">
+        <div class="detected-grid" id="det-grid">
+          <!-- chips injected by JS -->
+        </div>
+      </div>
+    </div>
+
+    <div class="frame-connector" id="c3"></div>
+
+    <!-- FRAME 4: Summary -->
+    <div class="frame" id="f4">
+      <div class="frame-header">
+        <span class="fh-title">04 — CARBON SUMMARY</span>
+        <span class="fh-badge" style="color:var(--amber);border-color:rgba(245,166,35,.3);background:rgba(245,166,35,.08)">Review required</span>
+      </div>
+      <div class="frame-body">
+        <div class="summary-row">
+          <div>
+            <div class="sec-lbl" style="margin-bottom:3px">TOTAL EMBODIED CO₂</div>
+            <div><span class="sum-big" id="sum-total">164</span><span class="sum-unit"> t CO₂</span></div>
+          </div>
+          <div class="sum-badges">
+            <div class="sum-badge sb-green">3 swaps available</div>
+            <div class="sum-badge sb-amber">1 low confidence</div>
+          </div>
+        </div>
+        <div id="bbar-wrap2" style="height:6px;background:var(--inp);border:1px solid var(--p-b);border-radius:3px;overflow:hidden;margin-bottom:5px">
+          <div style="height:100%;width:91%;background:linear-gradient(90deg,#22d55a99,#22d55a);border-radius:3px;transition:width .8s ease"></div>
+        </div>
+        <div style="font-size:7px;color:var(--mute);margin-bottom:2px">91% of 180 t CO₂ budget</div>
+        <button class="launch-btn" onclick="launchApp()">→ Open in HiiliGrid Dashboard</button>
+      </div>
+    </div>
+
+  </div><!-- /frames -->
+</div><!-- /upload-overlay -->
+
+
+<!-- ══════════════════════════════════════
+     MAIN APP
+══════════════════════════════════════ -->
+<div id="app">
+  <div id="tools">
+    <button class="t-btn on" title="Select">▶</button>
+    <button class="t-btn" title="Draw Wire">✎</button>
+    <button class="t-btn" title="Add Node">⊕</button>
+    <button class="t-btn" title="Pan">⊞</button>
+    <button class="t-btn" title="Zoom In">⊡</button>
+    <button class="t-btn" title="Zoom Out">⊟</button>
+    <button class="t-btn" title="Measure">⊿</button>
+    <button class="t-btn" title="Annotate">◎</button>
+    <button class="t-btn" id="theme-btn" title="Toggle theme" onclick="toggleTheme()">☾</button>
+  </div>
+
+  <div id="centre">
+    <div id="menubar">
+      <span class="m-item">File</span>
+      <span class="m-item">Edit</span>
+      <span class="m-item">View</span>
+      <span class="m-item">Insert</span>
+      <span class="m-item">Simulate</span>
+      <span class="m-item">Reports</span>
+      <div style="width:1px;height:14px;background:var(--tb-b);margin:0 2px"></div>
+      <span style="font-size:12px;color:var(--sub);cursor:pointer">↩</span>
+      <span style="font-size:12px;color:var(--sub);cursor:pointer">↪</span>
+      <span id="proj-lbl">PROJ-2024-47 · Power Distribution Network · Rev 3.2</span>
+    </div>
+
+    <div id="canvas" onclick="deselect()">
+      <div id="alert-bar">
+        <div class="alert-dot"></div>
+        <span class="alert-txt">⚠ Approaching carbon budget limit — 2 swaps available to reduce by 44t CO₂</span>
+      </div>
+      <svg id="c-svg"></svg>
+      <div id="c-nodes"></div>
+      <div id="add-panel">
+        <div class="ap-title">Add Component</div>
+        <div id="ap-list"></div>
+      </div>
+      <div id="statusbar">
+        <span class="s-item">X: 0.000</span>
+        <span class="s-item">Y: 0.000</span>
+        <span class="s-item">SNAP ON</span>
+        <span class="s-item">GRID 20px</span>
+        <span class="s-item">ZOOM 100%</span>
+        <span class="s-item" style="margin-left:auto" id="s-count">6 elements</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="panel">
+    <div id="ph">
+      <div class="logo-mark">🌿</div>
+      <div class="logo-name">Hiili<b>Grid</b></div>
+      <div class="live-wrap">
+        <div class="live-dot"></div>
+        <span class="live-lbl">LIVE</span>
+      </div>
+    </div>
+
+    <div id="ptotal">
+      <div class="sec-lbl">Project Carbon Total</div>
+      <div id="total-row">
+        <div><span id="total-big">0</span><span id="total-unit"> t CO₂</span></div>
+        <div id="saved-blk" style="display:none">
+          <div id="saved-lbl">SAVED</div>
+          <div id="saved-val">—</div>
+        </div>
+      </div>
+      <div id="bbar-wrap"><div id="bbar" style="width:0%"></div></div>
+      <div id="blabels"><span>0</span><span id="blimit">Limit: 180 t CO₂</span></div>
+    </div>
+
+    <div id="pconf">
+      <div class="pconf-row">
+        <div class="pconf-circle" id="pconf-circle">
+          <svg viewBox="0 0 48 48" width="48" height="48">
+            <circle cx="24" cy="24" r="19" fill="none" stroke="var(--inp)" stroke-width="4"/>
+            <circle id="pconf-ring" cx="24" cy="24" r="19" fill="none" stroke="#22d55a" stroke-width="4"
+              stroke-dasharray="0 119.4" stroke-linecap="round" transform="rotate(-90 24 24)"
+              style="transition:stroke-dasharray .6s ease,stroke .4s"/>
+            <circle cx="24" cy="24" r="15" id="pconf-bg" fill="rgba(34,213,90,.08)"/>
+          </svg>
+          <span id="pconf-pct" style="color:#22d55a">—</span>
+        </div>
+        <div class="pconf-info">
+          <div class="pconf-title">Data Confidence</div>
+          <div class="pconf-bar-wrap">
+            <div class="pconf-bar-fill" id="pconf-bar" style="width:0%;background:#22d55a"></div>
+          </div>
+          <div class="pconf-desc" id="pconf-desc">Weighted by CO₂ share</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="clegend">
+      <span class="cl-src">SOURCE:</span>
+      <div class="cl-item"><div class="cl-dot" style="background:var(--green);box-shadow:0 0 4px var(--green)"></div><span class="cl-txt">Verified EPD</span></div>
+      <div class="cl-item"><div class="cl-dot" style="background:var(--amber);box-shadow:0 0 4px var(--amber)"></div><span class="cl-txt">Benchmark</span></div>
+      <div class="cl-item"><div class="cl-dot" style="background:var(--red);box-shadow:0 0 4px var(--red)"></div><span class="cl-txt">AI Estimate</span></div>
+    </div>
+
+    <div id="clist"></div>
+
+    <div id="pfooter">
+      <div class="fstat"><div class="fstat-k">Components</div><div class="fstat-v" id="f-comp">0</div></div>
+      <div class="fstat"><div class="fstat-k">Swapped</div><div class="fstat-v" id="f-swap">0</div></div>
+      <div class="fstat"><div class="fstat-k">CO₂ Saved</div><div class="fstat-v" id="f-saved">0t</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── DATA ─────────────────────────────────────────────────────────
+const DATA=[
+  {id:"busbar",label:"Busbar 110 kV",sub:"Main HV busbar",co2:4,conf:94,confType:"verified",certRef:"EPD-ELW-2023-11",supplier:"Elcowire",flag:"<img src='https://flagcdn.com/16x12/se.png' style='width:16px;height:12px;border-radius:2px;vertical-align:middle;margin-right:3px'>Sweden",dataYear:2023,color:"#60a5fa",x:255,y:70,w:110,h:36,alt:null},
+  {id:"hvcable",label:"HV Cable",sub:"10 kV · 10 km",co2:100,conf:91,confType:"verified",certRef:"EPD-NXS-2022-04",supplier:"Nexans NO",flag:"<img src='https://flagcdn.com/16x12/no.png' style='width:16px;height:12px;border-radius:2px;vertical-align:middle;margin-right:3px'>Norway",dataYear:2022,color:"#94a3b8",x:80,y:210,w:110,h:36,alt:{label:"HV Cable LowCO₂",co2:70,supplier:"EcoLine AB",flag:"<img src='https://flagcdn.com/16x12/se.png' style='width:16px;height:12px;border-radius:2px;vertical-align:middle;margin-right:3px'>Sweden",saving:30}},
+  {id:"transformer",label:"Transformer",sub:"110/10 kV · 40 MVA",co2:12,conf:72,confType:"benchmark",certRef:"IB-ABB-T110-2021",supplier:"ABB Power",flag:"<img src='https://flagcdn.com/16x12/ch.png' style='width:16px;height:12px;border-radius:2px;vertical-align:middle;margin-right:3px'>Switzerland",dataYear:2021,color:"#a78bfa",x:340,y:210,w:110,h:36,alt:{label:"Transformer Eco",co2:9,supplier:"Siemens",flag:"<img src='https://flagcdn.com/16x12/de.png' style='width:16px;height:12px;border-radius:2px;vertical-align:middle;margin-right:3px'>Germany",saving:3}},
+  {id:"switchgear",label:"Switchgear",sub:"SF6-free · 12 kV",co2:5,conf:68,confType:"benchmark",certRef:"IB-EAT-SWG-2022",supplier:"Eaton",flag:"<img src='https://flagcdn.com/16x12/ie.png' style='width:16px;height:12px;border-radius:2px;vertical-align:middle;margin-right:3px'>Ireland",dataYear:2022,color:"#34d399",x:510,y:210,w:110,h:36,alt:null},
+  {id:"steelsupport",label:"Steel Support",sub:"Hot-dip galvanised",co2:8,conf:88,confType:"verified",certRef:"EPD-SSAB-2023-07",supplier:"SSAB",flag:"<img src='https://flagcdn.com/16x12/fi.png' style='width:16px;height:12px;border-radius:2px;vertical-align:middle;margin-right:3px'>Finland",dataYear:2023,color:"#60a5fa",x:220,y:350,w:110,h:36,alt:null},
+  {id:"lvcable",label:"LV Cable",sub:"0.4 kV · 5 km",co2:35,conf:41,confType:"estimated",certRef:"EST-PRY-AI-2020",supplier:"Prysmian",flag:"<img src='https://flagcdn.com/16x12/it.png' style='width:16px;height:12px;border-radius:2px;vertical-align:middle;margin-right:3px'>Italy",dataYear:2020,color:"#94a3b8",x:420,y:350,w:110,h:36,alt:{label:"LV Cable Recycled",co2:24,supplier:"GreenWire FI",flag:"<img src='https://flagcdn.com/16x12/fi.png' style='width:16px;height:12px;border-radius:2px;vertical-align:middle;margin-right:3px'>Finland",saving:11}},
+];
+const WIRES=[["busbar","hvcable"],["busbar","transformer"],["transformer","switchgear"],["busbar","steelsupport"],["transformer","lvcable"]];
+const CCONF={verified:{label:"Verified EPD",color:"#22d55a"},benchmark:{label:"Benchmark",color:"#f5a623"},estimated:{label:"AI Estimate",color:"#ef5555"}};
+const BUDGET=180;
+
+let placed=DATA.map(c=>c.id);
+let swapped={};
+let selected=null;
+let isDark=true;
+let animCur={total:0,saved:0};
+let animTgt={total:0,saved:0};
+let animGoing=false;
+
+// ─── UPLOAD ANIMATION ─────────────────────────────────────────────
+function startUpload(){
+  const uz=document.getElementById("uz");
+  const fc=document.getElementById("file-chip");
+  uz.classList.add("active");
+  setTimeout(()=>{
+    uz.style.display="none";
+    fc.style.display="block";
+    // show connector + frame 2
+    setTimeout(()=>{
+      document.getElementById("c1").classList.add("visible");
+      document.getElementById("f2").classList.add("visible");
+      runSteps();
+    },500);
+  },900);
+}
+
+const STEPS=[
+  {t:900, label:"Parsing blueprint geometry & schematic layers", dur:"0.9s"},
+  {t:700, label:"Identifying electrical components & quantities", dur:"0.7s"},
+  {t:1100,label:"Matching components to carbon database (EPD / benchmark)", dur:"1.1s"},
+  {t:800, label:"Calculating confidence scores & flagging low-data gaps", dur:"0.8s"},
+  {t:600, label:"Generating greener alternatives & savings estimates", dur:"0.6s"},
+];
+
+function runSteps(){
+  let delay=0;
+  const fill=document.getElementById("prog-fill");
+  const aiBadge=document.getElementById("ai-badge");
+
+  STEPS.forEach((s,i)=>{
+    // activate step
+    setTimeout(()=>{
+      const row=document.getElementById("s"+i);
+      const icon=document.getElementById("si"+i);
+      const text=document.getElementById("st"+i);
+      row.classList.add("active-step");
+      icon.className="step-icon active-ic";
+      icon.textContent="⟳";
+      text.classList.add("active-t");
+      // spin
+      let spin=0;
+      const si=setInterval(()=>{spin++;icon.textContent=["⟳","⟲"][spin%2]},200);
+      setTimeout(()=>{ clearInterval(si); }, s.t-100);
+    }, delay);
+
+    delay+=s.t;
+
+    // complete step
+    setTimeout(()=>{
+      const row=document.getElementById("s"+i);
+      const icon=document.getElementById("si"+i);
+      const time=document.getElementById("tm"+i);
+      row.classList.remove("active-step");
+      row.classList.add("done");
+      icon.className="step-icon done-ic";
+      icon.textContent="✓";
+      time.textContent=s.dur;
+      fill.style.width=((i+1)/STEPS.length*100)+"%";
+    }, delay);
+  });
+
+  // after all steps
+  setTimeout(()=>{
+    aiBadge.textContent="COMPLETE";
+    aiBadge.style.color="var(--green)";
+    aiBadge.style.borderColor="rgba(34,213,90,.3)";
+    aiBadge.style.background="rgba(34,213,90,.08)";
+
+    // frame 3
+    setTimeout(()=>{
+      document.getElementById("c2").classList.add("visible");
+      const f3=document.getElementById("f3");
+      f3.classList.add("visible");
+      populateDetected();
+    },400);
+  }, delay+200);
+}
+
+function populateDetected(){
+  const grid=document.getElementById("det-grid");
+  DATA.forEach((comp,i)=>{
+    const conf=CCONF[comp.confType];
+    const chip=document.createElement("div");
+    chip.className="det-chip";
+    chip.innerHTML=`
+      <div class="dc-top">
+        <span class="dc-name">${comp.label}</span>
+        <span class="dc-conf" style="color:${conf.color};border-color:${conf.color}33;background:${conf.color}11">${comp.conf}%</span>
+      </div>
+      <span class="dc-co2" style="color:${comp.color}">${comp.co2}t CO₂</span>
+      <span class="dc-sup">${comp.flag} ${comp.supplier}</span>
+    `;
+    grid.appendChild(chip);
+    setTimeout(()=>chip.classList.add("pop"), i*120+200);
+  });
+
+  // frame 4
+  setTimeout(()=>{
+    document.getElementById("c3").classList.add("visible");
+    document.getElementById("f4").classList.add("visible");
+  }, DATA.length*120+600);
+}
+
+function launchApp(){
+  const ov=document.getElementById("upload-overlay");
+  const app=document.getElementById("app");
+  ov.classList.add("fade-out");
+  setTimeout(()=>{
+    ov.style.display="none";
+    app.classList.add("visible");
+    render();
+  },500);
+}
+
+// auto-start the upload zone hover after 1s
+setTimeout(()=>{
+  const f1=document.getElementById("f1");
+  f1.classList.add("visible");
+},300);
+
+// ─── SYMBOLS ──────────────────────────────────────────────────────
+function sym(id,color,hi){
+  const st=hi?color:"var(--nid)";
+  const sw=hi?2:1.5;
+  if(id==="busbar")
+    return`<svg viewBox="0 0 110 36" width="110" height="36"><rect x="4" y="13" width="102" height="7" fill="none" stroke="${st}" stroke-width="${sw+0.5}"/>${[16,30,44,58,72,86,100].map(x=>`<line x1="${x}" y1="13" x2="${x}" y2="7" stroke="${st}" stroke-width="1.2"/>`).join("")}</svg>`;
+  if(id==="transformer")
+    return`<svg viewBox="0 0 110 36" width="110" height="36"><line x1="0" y1="18" x2="30" y2="18" stroke="${st}" stroke-width="${sw}"/><circle cx="42" cy="18" r="12" fill="none" stroke="${st}" stroke-width="${sw}"/><circle cx="68" cy="18" r="12" fill="none" stroke="${st}" stroke-width="${sw}"/><line x1="80" y1="18" x2="110" y2="18" stroke="${st}" stroke-width="${sw}"/></svg>`;
+  if(id==="hvcable"||id==="lvcable")
+    return`<svg viewBox="0 0 110 36" width="110" height="36"><line x1="0" y1="18" x2="110" y2="18" stroke="${st}" stroke-width="${sw}"/>${[10,26,42,58,74,90].map(x=>`<path d="M${x},18 q8,-10 16,0" fill="none" stroke="${st}" stroke-width="1.4"/>`).join("")}</svg>`;
+  if(id==="switchgear")
+    return`<svg viewBox="0 0 110 36" width="110" height="36"><line x1="0" y1="18" x2="34" y2="18" stroke="${st}" stroke-width="${sw}"/><rect x="34" y="8" width="42" height="20" fill="none" stroke="${st}" stroke-width="${sw}" rx="2"/><line x1="34" y1="18" x2="60" y2="8" stroke="${st}" stroke-width="1.4"/><line x1="76" y1="18" x2="110" y2="18" stroke="${st}" stroke-width="${sw}"/></svg>`;
+  if(id==="steelsupport")
+    return`<svg viewBox="0 0 110 36" width="110" height="36"><line x1="55" y1="2" x2="55" y2="34" stroke="${st}" stroke-width="${sw+0.5}"/><line x1="18" y1="34" x2="92" y2="34" stroke="${st}" stroke-width="${sw+0.5}"/>${[22,35,48,62,75,88].map(x=>`<line x1="${x}" y1="34" x2="${x-7}" y2="36" stroke="${st}" stroke-width="1" opacity="0.5"/>`).join("")}</svg>`;
+  return"";
+}
+
+// ─── RENDER ───────────────────────────────────────────────────────
+function render(){
+  const active=getActive();
+  const total=active.reduce((s,c)=>s+c.co2,0);
+  const baseline=placed.map(id=>DATA.find(c=>c.id===id).co2).reduce((a,b)=>a+b,0);
+  const saved=baseline-total;
+
+  animTgt={total,saved};
+  if(!animGoing){animGoing=true;animStep();}
+
+  const pct=Math.min(100,(total/BUDGET)*100);
+  const bc=pct>85?"#ef5555":pct>65?"#f5a623":"#22d55a";
+  document.getElementById("total-big").style.color=bc;
+  document.getElementById("bbar").style.width=pct+"%";
+  document.getElementById("bbar").style.background=`linear-gradient(90deg,${bc}88,${bc})`;
+  document.getElementById("blimit").style.color=pct>85?bc:"";
+  document.getElementById("saved-blk").style.display=saved>0?"block":"none";
+  document.getElementById("s-count").textContent=placed.length+" elements · Single Line Diagram";
+  document.getElementById("f-comp").textContent=placed.length;
+  document.getElementById("f-swap").textContent=Object.values(swapped).filter(Boolean).length;
+
+  const alertBar=document.getElementById("alert-bar");
+  alertBar.classList.toggle("show",pct>80);
+
+  // weighted confidence score
+  const totalCo2=active.reduce((s,c)=>s+c.co2,0);
+  const weightedConf=totalCo2>0
+    ? Math.round(active.reduce((s,c)=>s+(c.conf*(c.co2/totalCo2)),0))
+    : 0;
+  const confColor=weightedConf>=80?"#22d55a":weightedConf>=60?"#f5a623":"#ef5555";
+  const confLabel=weightedConf>=80?"High reliability · mostly verified EPD data"
+    :weightedConf>=60?"Medium reliability · mix of EPD and benchmarks"
+    :"Low reliability · significant AI-estimated data";
+  const circ=119.4;
+  document.getElementById("pconf-pct").textContent=weightedConf+"%";
+  document.getElementById("pconf-pct").style.color=confColor;
+  document.getElementById("pconf-ring").style.strokeDasharray=`${(weightedConf/100*circ).toFixed(1)} ${circ}`;
+  document.getElementById("pconf-ring").style.stroke=confColor;
+  document.getElementById("pconf-bg").style.fill=confColor+"14";
+  document.getElementById("pconf-bar").style.width=weightedConf+"%";
+  document.getElementById("pconf-bar").style.background=confColor;
+  document.getElementById("pconf-desc").textContent=confLabel;
+
+  renderCanvas(active);
+  renderList(active,total);
+  renderAddPanel();
+}
+
+function animStep(){
+  const k=0.13;
+  animCur.total+=(animTgt.total-animCur.total)*k;
+  animCur.saved+=(animTgt.saved-animCur.saved)*k;
+  document.getElementById("total-big").textContent=Math.round(animCur.total);
+  document.getElementById("saved-val").textContent="−"+animCur.saved.toFixed(1)+"t";
+  document.getElementById("f-saved").textContent=animCur.saved.toFixed(1)+"t";
+  const d=Math.abs(animCur.total-animTgt.total)+Math.abs(animCur.saved-animTgt.saved);
+  if(d>0.05)requestAnimationFrame(animStep);
+  else{animCur={...animTgt};animGoing=false;}
+}
+
+function getActive(){
+  return placed.map(id=>{
+    const b=DATA.find(c=>c.id===id);
+    if(swapped[id]&&b.alt)return{...b,label:b.alt.label,co2:b.alt.co2,supplier:b.alt.supplier,flag:b.alt.flag,isSwapped:true};
+    return{...b,isSwapped:false};
+  });
+}
+
+function renderCanvas(active){
+  const svg=document.getElementById("c-svg");
+  const validW=WIRES.filter(([a,b])=>placed.includes(a)&&placed.includes(b));
+  svg.innerHTML=`
+    <defs>
+      <pattern id="gs" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0L0 0 0 20" fill="none" stroke="var(--grid1)" stroke-width="0.5"/></pattern>
+      <pattern id="gl" width="100" height="100" patternUnits="userSpaceOnUse"><rect width="100" height="100" fill="url(#gs)"/><path d="M100 0L0 0 0 100" fill="none" stroke="var(--grid2)" stroke-width="1"/></pattern>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#gl)"/>
+    ${validW.map(([a,b])=>{
+      const ca=active.find(c=>c.id===a),cb=active.find(c=>c.id===b);
+      if(!ca||!cb)return"";
+      const x1=ca.x+ca.w/2,y1=ca.y+ca.h/2,x2=cb.x+cb.w/2,y2=cb.y+cb.h/2;
+      const my=(y1+y2)/2;
+      return`<polyline points="${x1},${y1} ${x1},${my} ${x2},${my} ${x2},${y2}" fill="none" stroke="var(--wire)" stroke-width="1.5"/>
+             <circle cx="${x1}" cy="${my}" r="3" fill="var(--wire)"/>`;
+    }).join("")}
+  `;
+
+  const wrap=document.getElementById("c-nodes");
+  wrap.innerHTML="";
+  active.forEach(comp=>{
+    const isSel=selected===comp.id;
+    const conf=CCONF[comp.confType];
+    const outC=comp.isSwapped?"#22d55a":isSel?comp.color:"";
+    const glowC=comp.isSwapped?"#22d55a":comp.color;
+    const symColor=comp.isSwapped?"#22d55a":comp.color;
+
+    const d=document.createElement("div");
+    d.className="cnode";
+    d.style.cssText=`left:${comp.x}px;top:${comp.y}px;width:${comp.w}px;height:${comp.h}px;`
+      +(outC?`outline-color:${outC};`:"")
+      +((isSel||comp.isSwapped)?`filter:drop-shadow(0 0 8px ${glowC}55);`:"");
+    d.innerHTML=sym(comp.id,symColor,isSel||comp.isSwapped);
+
+    const dot=document.createElement("div");
+    dot.className="cdot";
+    dot.style.background=conf.color;
+    dot.style.boxShadow=`0 0 5px ${conf.color}`;
+    d.appendChild(dot);
+
+    const lbl=document.createElement("div");
+    lbl.className="clabel";
+    lbl.innerHTML=`<span class="cname" style="${(isSel||comp.isSwapped)?`color:${symColor}`:""}">${comp.label}</span><span class="csub">${comp.sub}</span>`;
+    d.appendChild(lbl);
+
+    d.addEventListener("click",e=>{e.stopPropagation();select(comp.id);});
+    wrap.appendChild(d);
+  });
+}
+
+function renderList(active,total){
+  const list=document.getElementById("clist");
+  list.innerHTML="";
+  active.forEach(comp=>{
+    const isSel=selected===comp.id;
+    const base=DATA.find(c=>c.id===comp.id);
+    const conf=CCONF[comp.confType];
+    const sharePct=total>0?Math.min(100,(comp.co2/total)*100):0;
+
+    const row=document.createElement("div");
+    row.className="crow"+(isSel?" active":"");
+    row.style.borderColor=isSel?comp.color+"44":"";
+
+    row.innerHTML=`
+      <div class="crow-top">
+        <div class="crow-left">
+          <div class="crow-dot" style="background:${conf.color};box-shadow:0 0 4px ${conf.color}"></div>
+          <div>
+            <span class="crow-name${comp.isSwapped?" swp":""}">${comp.isSwapped?"✓ ":""}${comp.label}</span>
+            <span class="crow-sup">${comp.flag} ${comp.supplier}</span>
+          </div>
+        </div>
+        <div class="crow-right">
+          <span class="crow-co2" style="color:${comp.color}">${comp.co2}t</span>
+          <button class="rm-btn" data-id="${comp.id}">✕</button>
+        </div>
+      </div>
+      <div class="cscore-row">
+        <div class="cscore-bar-wrap"><div class="cscore-bar-fill" style="width:${comp.conf}%;background:${conf.color}"></div></div>
+        <span class="cscore-num" style="color:${conf.color}">${comp.conf}%</span>
+        <span class="cscore-lbl" style="color:${conf.color};background:${conf.color}10;border-color:${conf.color}30">${conf.label}</span>
+      </div>
+      <div class="share-row">
+        <div class="share-bar-wrap"><div class="share-bar-fill" style="width:${sharePct}%;background:${comp.color}77"></div></div>
+        <span class="share-pct">${Math.round(sharePct)}%</span>
+      </div>
+      ${isSel?detailHTML(comp,base):""}
+    `;
+    row.addEventListener("click",()=>select(comp.id));
+    row.querySelector(".rm-btn").addEventListener("click",e=>{e.stopPropagation();removeComp(comp.id);});
+    if(isSel&&base.alt){
+      const btn=row.querySelector(".swap-btn");
+      if(btn)btn.addEventListener("click",e=>{e.stopPropagation();doSwap(comp.id);});
+    }
+    list.appendChild(row);
+  });
+}
+
+function detailHTML(comp,base){
+  const isSwp=!!swapped[comp.id];
+  const conf=CCONF[base.confType];
+  return`
+    <div class="detail">
+      <div class="conf-score-big">
+        <div class="csb-circle">
+          <svg viewBox="0 0 50 50" width="50" height="50">
+            <circle cx="25" cy="25" r="20" fill="none" stroke="var(--inp)" stroke-width="4"/>
+            <circle cx="25" cy="25" r="20" fill="none" stroke="${conf.color}" stroke-width="4"
+              stroke-dasharray="${(base.conf/100*125.7).toFixed(1)} 125.7"
+              stroke-linecap="round" transform="rotate(-90 25 25)"/>
+            <circle cx="25" cy="25" r="16" fill="${conf.color}10"/>
+          </svg>
+          <span style="color:${conf.color}">${base.conf}%</span>
+        </div>
+        <div class="csb-info">
+          <div class="csb-title">${conf.label}</div>
+          <div class="csb-sub">${base.certRef} · ${base.dataYear}</div>
+          <div class="csb-bar-wrap"><div class="csb-bar-fill" style="width:${base.conf}%;background:${conf.color}"></div></div>
+        </div>
+      </div>
+      <div class="meta-grid">
+        <div class="mc"><div class="mc-k">Specification</div><div class="mc-v">${base.sub}</div></div>
+        <div class="mc"><div class="mc-k">Supplier</div><div class="mc-v">${base.flag} ${base.supplier}</div></div>
+        <div class="mc"><div class="mc-k">Data Year</div><div class="mc-v">${base.dataYear}</div></div>
+        <div class="mc"><div class="mc-k">Certificate</div><div class="mc-v">${base.certRef}</div></div>
+      </div>
+      ${base.alt?`
+        <div class="alt-card">
+          <div class="alt-title">⚡ Greener Alternative</div>
+          <div class="cmp-grid">
+            <div class="cmp-cell">
+              <div class="cmp-lbl">Current</div>
+              <div class="cmp-val" style="color:${isSwp?"var(--mute)":"var(--sub)"};text-decoration:${isSwp?"line-through":"none"}">${base.co2}t</div>
+              <div class="cmp-sup">${base.supplier}</div>
+            </div>
+            <div class="cmp-arrow">→</div>
+            <div class="cmp-cell">
+              <div class="cmp-lbl">Alternative</div>
+              <div class="cmp-val" style="color:var(--green)">${base.alt.co2}t</div>
+              <div class="cmp-sup">${base.alt.supplier}</div>
+            </div>
+          </div>
+          <div class="save-pill">Switching saves <b>−${base.alt.saving} t CO₂</b></div>
+          <button class="swap-btn ${isSwp?"un":"do"}">${isSwp?"↩ Revert to original":"↗ Swap to greener option"}</button>
+        </div>
+      `:`
+        <div class="opt-box">
+          <div class="opt-icon">✓</div>
+          <div class="opt-title">Optimal selection</div>
+          <div class="opt-sub">No lower-carbon alternative in database</div>
+        </div>
+      `}
+    </div>`;
+}
+
+function renderAddPanel(){
+  const unp=DATA.filter(c=>!placed.includes(c.id));
+  document.getElementById("add-panel").style.display=unp.length?"block":"none";
+  document.getElementById("ap-list").innerHTML=unp.map(c=>
+    `<div class="ap-row" onclick="addComp('${c.id}')">
+      <span class="ap-name">+ ${c.label}</span>
+      <span style="font-size:8px;font-weight:700;color:${c.color}">${c.co2}t</span>
+    </div>`
+  ).join("");
+}
+
+function select(id){selected=selected===id?null:id;render();}
+function deselect(){selected=null;render();}
+function removeComp(id){placed=placed.filter(x=>x!==id);delete swapped[id];if(selected===id)selected=null;render();}
+function addComp(id){placed.push(id);render();}
+function doSwap(id){swapped[id]=!swapped[id];render();}
+function toggleTheme(){
+  isDark=!isDark;
+  document.body.classList.toggle("light",!isDark);
+  const icon=isDark?"☾ Dark":"☀ Light";
+  document.getElementById("theme-btn").textContent=isDark?"☾":"☀";
+  const ovBtn=document.getElementById("ov-theme-btn");
+  if(ovBtn)ovBtn.textContent=isDark?"☾ Dark":"☀ Light";
+  if(document.getElementById("app").classList.contains("visible"))render();
+}
+</script>
+</body>
+</html>
